@@ -25,6 +25,8 @@ class SettingsPanel:
             self._build_transcription_card()
             self._build_subtitle_card()
             self._build_style_card()
+            self._build_top_text_card()
+            self._build_stream_banner_card()
 
     def _build_output_card(self) -> None:
         with ui.card().classes("w-full rounded-2xl shadow-sm"):
@@ -345,6 +347,309 @@ class SettingsPanel:
                 ),
             )
 
+    def _build_top_text_card(self) -> None:
+        with ui.card().classes("w-full rounded-2xl shadow-sm"):
+            ui.label("上部固定テキスト").classes("text-lg font-semibold")
+
+            enabled = ui.checkbox("画面上部に固定表示する", value=self.settings.style.top_text_enabled)
+            enabled.on(
+                "update:model-value",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "top_text_enabled",
+                        bool(enabled.value),
+                    ),
+                    "上部固定テキスト設定を保存しました。",
+                ),
+            )
+
+            ui.label("改行すると複数行で表示されます。").classes("text-sm text-slate-500")
+
+            top_text = ui.textarea(
+                "表示テキスト",
+                value=self.settings.style.top_text_content,
+                placeholder="例:\n毎日 21時〜\nTwitch で配信中",
+            ).props("autogrow").classes("w-full")
+            top_text.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "top_text_content",
+                        top_text.value or "",
+                    ),
+                    "上部固定テキストを保存しました。",
+                ),
+            )
+
+            font_name = ui.select(
+                self.available_fonts,
+                value=self.settings.style.top_text_font_name,
+                label="フォント名",
+            ).classes("w-full")
+            font_name.props("use-input input-debounce=0")
+            font_name.on(
+                "update:model-value",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "top_text_font_name",
+                        font_name.value or "Yu Gothic UI",
+                    ),
+                    "上部固定テキストのフォント名を保存しました。",
+                ),
+            )
+
+            font_size = ui.number(
+                "フォントサイズ",
+                value=self.settings.style.top_text_font_size,
+                min=16,
+                max=240,
+                step=1,
+            ).classes("w-full")
+            font_size.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "top_text_font_size",
+                        int(font_size.value or 84),
+                    ),
+                    "上部固定テキストのフォントサイズを保存しました。",
+                ),
+            )
+
+            text_color = ui.input("文字色", value=self.settings.style.top_text_color).classes("w-full")
+            text_color.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "top_text_color",
+                        text_color.value or "#FFFFFF",
+                    ),
+                    "上部固定テキストの文字色を保存しました。",
+                ),
+            )
+
+            outline_color = ui.input(
+                "縁取り色",
+                value=self.settings.style.top_text_outline_color,
+            ).classes("w-full")
+            outline_color.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "top_text_outline_color",
+                        outline_color.value or "#000000",
+                    ),
+                    "上部固定テキストの縁取り色を保存しました。",
+                ),
+            )
+
+            outline_width = ui.number(
+                "縁取り太さ",
+                value=self.settings.style.top_text_outline_width,
+                min=0,
+                max=20,
+                step=1,
+            ).classes("w-full")
+            outline_width.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "top_text_outline_width",
+                        int(outline_width.value or 6),
+                    ),
+                    "上部固定テキストの縁取り太さを保存しました。",
+                ),
+            )
+
+            top_margin = ui.number(
+                "画面上からの余白",
+                value=self.settings.style.top_text_top_margin,
+                min=0,
+                max=400,
+                step=1,
+            ).classes("w-full")
+            top_margin.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "top_text_top_margin",
+                        int(top_margin.value or 36),
+                    ),
+                    "上部固定テキストの余白を保存しました。",
+                ),
+            )
+
+    def _build_stream_banner_card(self) -> None:
+        with ui.card().classes("w-full rounded-2xl shadow-sm"):
+            ui.label("配信告知デザイン").classes("text-lg font-semibold")
+            ui.label("固定文言: 毎日 / 21時〜 / Twitch / で配信中").classes("text-sm text-slate-500")
+            ui.label("フォント: LINE Seed JP_OTF ExtraBold").classes("text-sm text-slate-500")
+
+            enabled = ui.checkbox("画像風の固定バナーを表示する", value=self.settings.style.stream_banner_enabled)
+            enabled.on(
+                "update:model-value",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_enabled",
+                        bool(enabled.value),
+                    ),
+                    "配信告知バナー設定を保存しました。",
+                ),
+            )
+
+            scale_percent = ui.number(
+                "全体スケール（%）",
+                value=round(float(self.settings.style.stream_banner_scale) * 100),
+                min=30,
+                max=250,
+                step=5,
+            ).classes("w-full")
+            scale_percent.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_scale",
+                        max(0.3, float(scale_percent.value or 100) / 100.0),
+                    ),
+                    "配信告知バナーのスケールを保存しました。",
+                ),
+            )
+
+            offset_x = ui.number(
+                "横オフセット",
+                value=self.settings.style.stream_banner_offset_x,
+                min=-1000,
+                max=1000,
+                step=1,
+            ).classes("w-full")
+            offset_x.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_offset_x",
+                        int(offset_x.value or 0),
+                    ),
+                    "配信告知バナーの横位置を保存しました。",
+                ),
+            )
+
+            offset_y = ui.number(
+                "縦オフセット",
+                value=self.settings.style.stream_banner_offset_y,
+                min=-1000,
+                max=1000,
+                step=1,
+            ).classes("w-full")
+            offset_y.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_offset_y",
+                        int(offset_y.value or 0),
+                    ),
+                    "配信告知バナーの縦位置を保存しました。",
+                ),
+            )
+
+            daily_color = ui.input("「毎日」の色", value=self.settings.style.stream_banner_daily_color).classes("w-full")
+            daily_color.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_daily_color",
+                        daily_color.value or "#DF5B44",
+                    ),
+                    "「毎日」の色を保存しました。",
+                ),
+            )
+
+            time_color = ui.input("「21時〜」の色", value=self.settings.style.stream_banner_time_color).classes("w-full")
+            time_color.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_time_color",
+                        time_color.value or "#444444",
+                    ),
+                    "「21時〜」の色を保存しました。",
+                ),
+            )
+
+            twitch_color = ui.input("「Twitch」の色", value=self.settings.style.stream_banner_twitch_color).classes("w-full")
+            twitch_color.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_twitch_color",
+                        twitch_color.value or "#8E30FF",
+                    ),
+                    "「Twitch」の色を保存しました。",
+                ),
+            )
+
+            live_color = ui.input("「で配信中」の色", value=self.settings.style.stream_banner_live_color).classes("w-full")
+            live_color.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_live_color",
+                        live_color.value or "#444444",
+                    ),
+                    "「で配信中」の色を保存しました。",
+                ),
+            )
+
+            outline_color = ui.input(
+                "縁取り色",
+                value=self.settings.style.stream_banner_outline_color,
+            ).classes("w-full")
+            outline_color.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_outline_color",
+                        outline_color.value or "#FFFFFF",
+                    ),
+                    "配信告知バナーの縁取り色を保存しました。",
+                ),
+            )
+
+            outline_width = ui.number(
+                "縁取り太さ",
+                value=self.settings.style.stream_banner_outline_width,
+                min=0,
+                max=40,
+                step=1,
+            ).classes("w-full")
+            outline_width.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings.style,
+                        "stream_banner_outline_width",
+                        int(outline_width.value or 12),
+                    ),
+                    "配信告知バナーの縁取り太さを保存しました。",
+                ),
+            )
+
     def _apply(self, mutation: Callable[[], None], message: str) -> None:
         mutation()
         self.on_settings_changed(message)
@@ -353,6 +658,8 @@ class SettingsPanel:
         fonts = [font for font in available_fonts if font]
         if self.settings.style.font_name and self.settings.style.font_name not in fonts:
             fonts.insert(0, self.settings.style.font_name)
+        if self.settings.style.top_text_font_name and self.settings.style.top_text_font_name not in fonts:
+            fonts.insert(0, self.settings.style.top_text_font_name)
         if not fonts:
             fonts.append("Yu Gothic UI")
         return list(dict.fromkeys(fonts))
