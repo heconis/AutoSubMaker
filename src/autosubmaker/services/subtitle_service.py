@@ -138,6 +138,9 @@ class SubtitleService:
                 continue
 
             gap = max(0.0, word.start_seconds - current_words[-1].end_seconds)
+            exceeds_max_duration = (
+                word.end_seconds - current_words[0].start_seconds > max_duration
+            )
             candidate_words = [*current_words, word]
             candidate_blocks = split_into_subtitle_blocks(
                 self._compose_words_text(candidate_words),
@@ -145,7 +148,11 @@ class SubtitleService:
                 max_lines=max_lines,
             )
 
-            if gap >= self.SILENCE_GAP_SECONDS or len(candidate_blocks) > 1:
+            if (
+                gap >= self.SILENCE_GAP_SECONDS
+                or len(candidate_blocks) > 1
+                or exceeds_max_duration
+            ):
                 cues.extend(
                     self._finalize_word_group(
                         words=current_words,
@@ -200,11 +207,10 @@ class SubtitleService:
                 SubtitleCue(
                     index=start_index,
                     start_seconds=words[0].start_seconds,
-                    end_seconds=self._resolve_word_group_end(
-                        words,
-                        min_duration=min_duration,
-                        max_duration=max_duration,
-                    ),
+                    # The group is split before this point when it exceeds the
+                    # configured maximum. A single word longer than the limit
+                    # must remain visible until its audio ends.
+                    end_seconds=self._resolve_word_group_end(words, min_duration=min_duration),
                     text=cue_text,
                 )
             ]
@@ -264,14 +270,13 @@ class SubtitleService:
         words: list[TranscriptionWord],
         *,
         min_duration: float,
-        max_duration: float,
     ) -> float:
         start_seconds = words[0].start_seconds
         end_seconds = words[-1].end_seconds
         duration = max(0.0, end_seconds - start_seconds)
         if duration <= 0:
             return start_seconds + min_duration
-        return start_seconds + min(duration, max_duration)
+        return end_seconds
 
     def _distribute_durations(
         self,
@@ -465,14 +470,18 @@ class SubtitleService:
 
     def _build_safe_stem(self, job: Job) -> str:
         stem = Path(job.input_path).stem
-        safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._")
+        # Keep Unicode names (especially Japanese) while removing characters
+        # that are invalid in Windows file names.
+        safe_stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", stem).strip(" .")
+        if safe_stem.upper() in {"CON", "PRN", "AUX", "NUL"}:
+            safe_stem = f"_{safe_stem}"
         return safe_stem or "subtitle"
 
     def _escape_ass_text(self, text: str) -> str:
         return (
-            text.replace("\\", "＼")
-            .replace("{", "（")
-            .replace("}", "）")
+            text.replace("\\", r"\\")
+            .replace("{", r"\{")
+            .replace("}", r"\}")
             .replace("\n", r"\N")
         )
 

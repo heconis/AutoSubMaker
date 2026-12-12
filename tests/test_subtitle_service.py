@@ -184,3 +184,54 @@ def test_subtitle_service_preserves_silence_between_word_groups(tmp_path: Path) 
     assert cues[0].text == "こんにちは"
     assert cues[0].end_seconds <= 0.5
     assert cues[1].start_seconds >= 3.0
+
+
+def test_subtitle_service_does_not_cut_word_group_at_max_duration(tmp_path: Path) -> None:
+    service = build_service(tmp_path)
+    settings = AppSettings()
+    settings.subtitles.max_duration_seconds = 1.0
+    job = Job(
+        input_path=str(tmp_path / "long-word.mp4"),
+        output_dir=str(tmp_path / "outputs"),
+        burn_in_video=False,
+        subtitle_only=True,
+    )
+    transcription_result = TranscriptionResult(
+        language="ja",
+        duration_seconds=3.0,
+        segments=[
+            TranscriptionSegment(
+                index=1,
+                start_seconds=0.0,
+                end_seconds=3.0,
+                text="長い字幕です",
+                words=[
+                    TranscriptionWord(0.0, 1.2, "長い字幕です"),
+                ],
+            )
+        ],
+    )
+
+    cues = service.generate(job, transcription_result, settings).cues
+
+    assert len(cues) == 1
+    assert cues[0].text == "長い字幕です"
+    assert cues[0].end_seconds == 1.2
+
+
+def test_subtitle_service_preserves_unicode_file_stem(tmp_path: Path) -> None:
+    service = build_service(tmp_path)
+    job = Job(
+        input_path=str(tmp_path / "旅行動画.mp4"),
+        output_dir=str(tmp_path / "outputs"),
+        burn_in_video=False,
+        subtitle_only=True,
+    )
+
+    assert service._build_safe_stem(job) == "旅行動画"
+
+
+def test_subtitle_service_escapes_ass_special_characters(tmp_path: Path) -> None:
+    service = build_service(tmp_path)
+
+    assert service._escape_ass_text(r"A\B {tag}") == r"A\\B \{tag\}"
