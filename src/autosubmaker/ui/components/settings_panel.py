@@ -31,12 +31,28 @@ class SettingsPanel:
     def _build_output_card(self) -> None:
         with ui.card().classes("w-full rounded-2xl shadow-sm"):
             ui.label("出力設定").classes("text-lg font-semibold")
-            output_dir = ui.input("出力先フォルダ", value=self.settings.output_dir or "").classes("w-full")
+            output_dir = ui.input("動画の出力先フォルダ", value=self.settings.output_dir or "").classes("w-full")
             output_dir.on(
                 "change",
                 lambda _e: self._apply(
-                    lambda: setattr(self.settings, "output_dir", output_dir.value or None),
-                    "出力先を保存しました。",
+                    lambda: setattr(self.settings, "output_dir", (output_dir.value or "").strip().strip('"') or None),
+                    "動画の出力先を保存しました。",
+                ),
+            )
+
+            work_output_dir = ui.input(
+                "字幕・作業ファイルの出力先フォルダ",
+                value=self.settings.work_output_dir or "",
+                placeholder="空欄なら動画の出力先の work フォルダ",
+            ).classes("w-full")
+            work_output_dir.on(
+                "change",
+                lambda _e: self._apply(
+                    lambda: setattr(
+                        self.settings, "work_output_dir",
+                        (work_output_dir.value or "").strip().strip('"') or None,
+                    ),
+                    "字幕・作業ファイルの出力先を保存しました。",
                 ),
             )
 

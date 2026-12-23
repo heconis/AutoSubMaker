@@ -14,12 +14,12 @@ class AudioExtractService:
         self.paths = paths
         self.log_store = log_store
 
-    def build_output_path(self, input_path: str | Path, job_id: str) -> Path:
+    def build_output_path(self, input_path: str | Path, job_id: str, *, work_dir: Path | None = None) -> Path:
         source_path = Path(input_path)
         safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", source_path.stem).strip("._")
         if not safe_stem:
             safe_stem = "audio"
-        job_temp_dir = self.paths.temp_dir / job_id
+        job_temp_dir = work_dir or self.paths.temp_dir / job_id
         job_temp_dir.mkdir(parents=True, exist_ok=True)
         return job_temp_dir / f"{safe_stem}_audio.wav"
 
@@ -28,8 +28,10 @@ class AudioExtractService:
         input_path: str | Path,
         ffmpeg_path: str | Path,
         job_id: str,
+        *,
+        work_dir: Path | None = None,
     ) -> Path:
-        output_path = self.build_output_path(input_path, job_id)
+        output_path = self.build_output_path(input_path, job_id, work_dir=work_dir)
 
         try:
             run_command(

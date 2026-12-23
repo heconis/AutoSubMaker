@@ -38,7 +38,7 @@ class SubtitleService:
         if not need_srt and not need_ass:
             raise RuntimeError("字幕ファイル出力が無効です。SRT または ASS を有効にしてください。")
 
-        output_dir = Path(job.output_dir).expanduser()
+        output_dir = job.work_dir
         output_dir.mkdir(parents=True, exist_ok=True)
         safe_stem = self._build_safe_stem(job)
 

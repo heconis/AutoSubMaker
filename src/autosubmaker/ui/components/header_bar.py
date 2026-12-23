@@ -39,6 +39,7 @@ class HeaderBar:
                     ui.button("環境確認", on_click=self.on_open_setup).props("outline")
             ui.separator()
             with ui.row().classes("w-full items-center justify-between text-sm text-slate-600"):
-                ui.label(f"出力先: {self.settings.output_dir or '-'}")
+                ui.label(f"動画出力先: {self.settings.output_dir or '入力動画のフォルダ'}")
+                ui.label(f"字幕・作業出力先: {self.settings.work_output_dir or '動画出力先の work フォルダ'}")
                 ui.label(f"モデルサイズ: {self.settings.transcription.model_size}")
 

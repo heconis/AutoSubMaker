@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Callable
 
 from autosubmaker.config.app_paths import AppPaths
@@ -28,6 +30,8 @@ class BurnInService:
         job: Job,
         ffmpeg_path: str | Path,
         settings: AppSettings,
+        *,
+        work_dir: Path | None = None,
     ) -> Path:
         if not job.ass_path:
             raise RuntimeError("焼きこみ用の ASS 字幕が見つかりません。")
@@ -38,13 +42,14 @@ class BurnInService:
             raise RuntimeError(f"焼きこみ用 ASS が見つかりません: {source_ass_path}")
 
         banner_path = self.resolve_banner_image(settings)
-        output_path = self._build_output_path(job, settings)
-        filter_ass_path = self._prepare_filter_ass_path(source_ass_path, job.id)
+        output_path = self.resolve_output_path(job)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        filter_ass_path = self._prepare_filter_ass_path(source_ass_path, work_dir or self.paths.temp_dir / job.id)
         filter_arg = f"ass='{self._escape_filter_path(filter_ass_path)}'"
 
         command = [
             str(ffmpeg_path),
-            "-y",
+            "-n",
             "-i",
             str(source_video_path),
         ]
@@ -73,13 +78,22 @@ class BurnInService:
         ])
         if output_path.suffix.lower() in {".mp4", ".m4v", ".mov"}:
             command.extend(["-movflags", "+faststart"])
-        command.append(str(output_path))
-
-        try:
-            self.command_runner(command)
-        except subprocess.CalledProcessError as exc:
-            detail = (exc.stderr or exc.stdout or str(exc)).strip()
-            raise RuntimeError(f"字幕焼きこみに失敗しました: {detail}") from exc
+        with TemporaryDirectory(prefix=".autosubmaker-", dir=output_path.parent) as staging_dir:
+            staged_video = Path(staging_dir) / output_path.name
+            command.append(str(staged_video))
+            try:
+                self.command_runner(command)
+            except subprocess.CalledProcessError as exc:
+                detail = (exc.stderr or exc.stdout or str(exc)).strip()
+                raise RuntimeError(f"字幕焼きこみに失敗しました: {detail}") from exc
+            try:
+                # Windows rename refuses an existing destination; POSIX rename does not.
+                if os.name == "nt":
+                    staged_video.rename(output_path)
+                else:
+                    output_path.hardlink_to(staged_video)
+            except FileExistsError as exc:
+                raise RuntimeError(f"同名の動画が既にあります。別の動画出力先を指定してください: {output_path}") from exc
 
         self.log_store.add(f"字幕焼きこみが完了しました: {output_path}")
         return output_path
@@ -95,27 +109,17 @@ class BurnInService:
             raise RuntimeError(f"配信告知画像が見つかりません: {path}")
         return path
 
-    def _build_output_path(self, job: Job, settings: AppSettings) -> Path:
+    def resolve_output_path(self, job: Job) -> Path:
         source_path = Path(job.input_path)
         output_dir = Path(job.output_dir).expanduser()
-        output_dir.mkdir(parents=True, exist_ok=True)
+        candidate = output_dir / (source_path.name if source_path.suffix else f"{source_path.name}.mp4")
+        if candidate.resolve() == source_path.resolve():
+            raise RuntimeError("元動画は上書きできません。別の動画出力先を指定してください。")
+        if candidate.exists() or candidate.is_symlink():
+            raise RuntimeError(f"同名の動画が既にあります。別の動画出力先を指定してください: {candidate}")
+        return candidate
 
-        suffix = settings.subtitles.output_suffix.strip() or "_subtitled"
-        stem = source_path.stem
-        extension = source_path.suffix or ".mp4"
-        candidate = output_dir / f"{stem}{suffix}{extension}"
-        if candidate.resolve() != source_path.resolve() and not candidate.exists():
-            return candidate
-
-        index = 1
-        while True:
-            candidate = output_dir / f"{stem}{suffix}_{index}{extension}"
-            if candidate.resolve() != source_path.resolve() and not candidate.exists():
-                return candidate
-            index += 1
-
-    def _prepare_filter_ass_path(self, source_ass_path: Path, job_id: str) -> Path:
-        job_temp_dir = self.paths.temp_dir / job_id
+    def _prepare_filter_ass_path(self, source_ass_path: Path, job_temp_dir: Path) -> Path:
         job_temp_dir.mkdir(parents=True, exist_ok=True)
         filter_ass_path = job_temp_dir / "burnin_input.ass"
         shutil.copyfile(source_ass_path, filter_ass_path)

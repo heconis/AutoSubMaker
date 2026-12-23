@@ -27,7 +27,8 @@ class JobTable:
                 {"name": "duration", "label": "長さ", "field": "duration", "align": "left"},
                 {"name": "mode", "label": "出力モード", "field": "mode", "align": "left"},
                 {"name": "progress", "label": "進捗", "field": "progress", "align": "left"},
-                {"name": "output_dir", "label": "出力先", "field": "output_dir", "align": "left"},
+                {"name": "output_dir", "label": "動画出力先", "field": "output_dir", "align": "left"},
+                {"name": "work_output_dir", "label": "字幕・作業出力先", "field": "work_output_dir", "align": "left"},
             ]
             ui.table(columns=columns, rows=rows, row_key="file_name").classes("w-full")
 

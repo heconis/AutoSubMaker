@@ -36,6 +36,8 @@ class TranscriptionService:
         audio_path: str | Path,
         settings: AppSettings,
         job_id: str,
+        *,
+        work_dir: Path | None = None,
     ) -> TranscriptionResult:
         source_audio_path = Path(audio_path)
         model_size = settings.transcription.model_size
@@ -53,7 +55,7 @@ class TranscriptionService:
         )
 
         result = self._build_result(raw_segments, info)
-        text_path, json_path = self._build_output_paths(source_audio_path, job_id)
+        text_path, json_path = self._build_output_paths(source_audio_path, job_id, work_dir=work_dir)
         result.text_path = str(text_path)
         result.json_path = str(json_path)
         self._write_outputs(result, text_path, json_path)
@@ -170,6 +172,8 @@ class TranscriptionService:
         self,
         audio_path: Path,
         job_id: str,
+        *,
+        work_dir: Path | None = None,
     ) -> tuple[Path, Path]:
         safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", audio_path.stem).strip("._")
         if safe_stem.endswith("_audio"):
@@ -177,7 +181,7 @@ class TranscriptionService:
         if not safe_stem:
             safe_stem = "transcription"
 
-        job_temp_dir = self.paths.temp_dir / job_id
+        job_temp_dir = work_dir or self.paths.temp_dir / job_id
         job_temp_dir.mkdir(parents=True, exist_ok=True)
         text_path = job_temp_dir / f"{safe_stem}_transcription.txt"
         json_path = job_temp_dir / f"{safe_stem}_transcription.json"

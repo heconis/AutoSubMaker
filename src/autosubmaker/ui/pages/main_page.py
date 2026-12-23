@@ -288,6 +288,12 @@ class MainPage:
         failure_count = 0
 
         try:
+            settings = self.context.bootstrap.settings
+            for job in queued_jobs:
+                job.output_dir = settings.output_dir or str(Path(job.input_path).parent)
+                job.work_output_dir = settings.work_output_dir
+            keep_temp_files = settings.subtitles.keep_temp_files
+
             for job in queued_jobs:
                 job.status = JobStatus.RUNNING
                 job.progress = 5
@@ -297,6 +303,9 @@ class MainPage:
                 self.context.bootstrap.log_store.add(f"処理開始: {job.file_name}")
 
                 try:
+                    if job.burn_in_video:
+                        self.context.bootstrap.burnin_service.resolve_output_path(job)
+                    work_dir = job.work_dir / "intermediate" / job.id if keep_temp_files else None
                     await self._ensure_job_metadata(job, ffmpeg_path)
                     job.progress = 30
                     self.job_table.render.refresh()
@@ -306,6 +315,7 @@ class MainPage:
                         job.input_path,
                         ffmpeg_path,
                         job.id,
+                        work_dir=work_dir,
                     )
                     job.audio_path = str(audio_path)
                     job.progress = 55
@@ -316,6 +326,7 @@ class MainPage:
                         audio_path,
                         self.context.bootstrap.settings,
                         job.id,
+                        work_dir=work_dir,
                     )
                     job.transcription_text_path = transcription_result.text_path
                     job.transcription_json_path = transcription_result.json_path
@@ -340,6 +351,7 @@ class MainPage:
                             job,
                             ffmpeg_path,
                             self.context.bootstrap.settings,
+                            work_dir=work_dir,
                         )
                         job.output_video_path = str(output_video_path)
                         job.progress = 100
@@ -362,7 +374,7 @@ class MainPage:
                         f"処理失敗: {job.file_name} -> {job.error_message}"
                     )
                 finally:
-                    if not self.context.bootstrap.settings.subtitles.keep_temp_files:
+                    if not keep_temp_files:
                         removed = await asyncio.to_thread(
                             self.context.bootstrap.temp_file_service.cleanup_job_temp_dir,
                             job.id,

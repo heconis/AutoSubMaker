@@ -15,6 +15,7 @@ class AppSettings:
     transcription: TranscriptionOptions = field(default_factory=TranscriptionOptions)
     subtitles: SubtitleOptions = field(default_factory=SubtitleOptions)
     style: SubtitleStyle = field(default_factory=SubtitleStyle)
+    work_output_dir: str | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -35,5 +36,6 @@ class AppSettings:
             transcription=TranscriptionOptions.from_dict(transcription_data),
             subtitles=SubtitleOptions.from_dict(subtitles_data),
             style=SubtitleStyle.from_dict(style_data),
+            work_output_dir=data.get("work_output_dir"),
         )
 

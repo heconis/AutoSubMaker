@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -66,11 +67,11 @@ def test_burnin_service_builds_output_and_filter_input(tmp_path: Path, use_banne
 
     output_path = service.burn_in(job, ffmpeg_path="ffmpeg.exe", settings=settings)
 
-    assert output_path.name == "sample_subtitled.mp4"
+    assert output_path == output_dir / input_path.name
     assert output_path.exists()
     assert captured
     command = captured[0]
-    assert command[:4] == ["ffmpeg.exe", "-y", "-i", str(input_path)]
+    assert command[:4] == ["ffmpeg.exe", "-n", "-i", str(input_path)]
     if use_banner:
         assert command[4:10] == ["-f", "image2", "-pattern_type", "none", "-i", str(banner_path)]
         assert command[command.index("-map") + 1] == "[video]"
@@ -94,7 +95,7 @@ def test_existing_text_banner_settings_do_not_require_an_image(tmp_path: Path) -
         service.resolve_banner_image(restored)
 
 
-def test_burnin_service_uses_unique_name_when_target_exists(tmp_path: Path) -> None:
+def test_burnin_service_does_not_overwrite_existing_video(tmp_path: Path) -> None:
     paths = build_paths(tmp_path)
     paths.ensure_directories()
     output_dir = tmp_path / "out"
@@ -103,12 +104,11 @@ def test_burnin_service_uses_unique_name_when_target_exists(tmp_path: Path) -> N
     input_path.write_text("video", encoding="utf-8")
     ass_path = output_dir / "sample.ass"
     ass_path.write_text("[Script Info]\n", encoding="utf-8")
-    existing_output = output_dir / "sample_subtitled.mp4"
+    existing_output = output_dir / input_path.name
     existing_output.write_text("already", encoding="utf-8")
 
     def fake_runner(command: list[str]):
-        Path(command[-1]).write_text("rendered", encoding="utf-8")
-        return None
+        pytest.fail("FFmpeg must not run when the output already exists")
 
     service = BurnInService(
         paths=paths,
@@ -123,9 +123,32 @@ def test_burnin_service_uses_unique_name_when_target_exists(tmp_path: Path) -> N
     )
     job.ass_path = str(ass_path)
 
-    output_path = service.burn_in(job, ffmpeg_path="ffmpeg.exe", settings=AppSettings())
+    with pytest.raises(RuntimeError, match="同名の動画"):
+        service.burn_in(job, ffmpeg_path="ffmpeg.exe", settings=AppSettings())
+    assert existing_output.read_text(encoding="utf-8") == "already"
 
-    assert output_path.name == "sample_subtitled_1.mp4"
+    job.output_dir = str(input_path.parent)
+    with pytest.raises(RuntimeError, match="元動画"):
+        service.burn_in(job, ffmpeg_path="ffmpeg.exe", settings=AppSettings())
+    assert input_path.read_text(encoding="utf-8") == "video"
+
+
+def test_burnin_failure_leaves_no_partial_video(tmp_path: Path) -> None:
+    paths = build_paths(tmp_path)
+    source = tmp_path / "source.mp4"
+    ass_path = tmp_path / "source.ass"
+    ass_path.touch()
+    output_dir = tmp_path / "video"
+    job = Job(str(source), str(output_dir), True, True, ass_path=str(ass_path))
+
+    def failed_runner(command: list[str]):
+        Path(command[-1]).write_bytes(b"partial")
+        raise subprocess.CalledProcessError(1, command, stderr="encoding failed")
+
+    service = BurnInService(paths, LogStore(paths.log_file), failed_runner)
+    with pytest.raises(RuntimeError, match="encoding failed"):
+        service.burn_in(job, "ffmpeg.exe", AppSettings())
+    assert list(output_dir.iterdir()) == []
 
 
 def test_burnin_service_raises_without_ass_path(tmp_path: Path) -> None:

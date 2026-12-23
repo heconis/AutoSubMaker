@@ -8,7 +8,6 @@ class SubtitleOptions:
     emit_srt: bool = True
     emit_ass: bool = True
     burn_in_video: bool = True
-    output_suffix: str = "_subtitled"
     keep_temp_files: bool = False
     landscape_chars_per_line: int = 18
     portrait_chars_per_line: int = 13
@@ -27,7 +26,6 @@ class SubtitleOptions:
             emit_srt=data.get("emit_srt", True),
             emit_ass=data.get("emit_ass", True),
             burn_in_video=data.get("burn_in_video", True),
-            output_suffix=data.get("output_suffix", "_subtitled"),
             keep_temp_files=data.get("keep_temp_files", False),
             landscape_chars_per_line=data.get("landscape_chars_per_line", 18),
             portrait_chars_per_line=data.get("portrait_chars_per_line", 13),

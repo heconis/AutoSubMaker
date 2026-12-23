@@ -27,6 +27,7 @@ def test_subtitle_service_generates_srt_and_ass_files(tmp_path: Path) -> None:
     job = Job(
         input_path=str(tmp_path / "sample.mp4"),
         output_dir=str(tmp_path / "outputs"),
+        work_output_dir=str(tmp_path / "work-files"),
         burn_in_video=True,
         subtitle_only=True,
     )
@@ -49,6 +50,9 @@ def test_subtitle_service_generates_srt_and_ass_files(tmp_path: Path) -> None:
 
     assert result.srt_path is not None
     assert result.ass_path is not None
+    assert Path(result.srt_path).parent == tmp_path / "work-files"
+    assert Path(result.ass_path).parent == tmp_path / "work-files"
+    assert not Path(job.output_dir).exists()
     srt_text = Path(result.srt_path).read_text(encoding="utf-8")
     ass_text = Path(result.ass_path).read_text(encoding="utf-8")
 

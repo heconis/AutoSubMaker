@@ -50,6 +50,7 @@ class QueueService:
                 output_dir=settings.output_dir or str(candidate.parent),
                 burn_in_video=settings.subtitles.burn_in_video,
                 subtitle_only=settings.subtitles.emit_srt or settings.subtitles.emit_ass,
+                work_output_dir=settings.work_output_dir,
             )
             self._jobs.append(job)
             known_paths.add(resolved)

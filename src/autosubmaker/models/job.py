@@ -44,6 +44,13 @@ class Job:
     ass_path: str | None = None
     output_video_path: str | None = None
     error_message: str | None = None
+    work_output_dir: str | None = None
+
+    @property
+    def work_dir(self) -> Path:
+        if self.work_output_dir:
+            return Path(self.work_output_dir).expanduser()
+        return Path(self.output_dir).expanduser() / "work"
 
     @property
     def file_name(self) -> str:
@@ -72,4 +79,5 @@ class Job:
             "mode": self.output_mode,
             "progress": f"{self.progress}%",
             "output_dir": self.output_dir,
+            "work_output_dir": str(self.work_dir),
         }
