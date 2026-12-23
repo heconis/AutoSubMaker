@@ -59,7 +59,8 @@ class BurnInService:
             command.extend([
                 "-f", "image2", "-pattern_type", "none", "-i", str(banner_path),
                 "-filter_complex",
-                f"[0:v:0][1:v:0]overlay=x=0:y=0:eof_action=repeat,{filter_arg}[video]",
+                "[1:v:0][0:v:0]scale2ref=w=iw:h=-1[banner][base];"
+                f"[base][banner]overlay=x=0:y=0:eof_action=repeat,{filter_arg}[video]",
                 "-map", "[video]",
             ])
         command.extend([

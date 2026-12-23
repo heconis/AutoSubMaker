@@ -527,7 +527,7 @@ class SettingsPanel:
         with ui.card().classes("w-full rounded-2xl shadow-sm"):
             ui.label("配信告知画像").classes("text-lg font-semibold")
             ui.label(
-                "焼きこみ動画の左上に原寸で表示します。空欄なら表示しません。"
+                "動画の横幅に合わせて画像を等比で拡大・縮小し、上端に表示します。空欄なら表示しません。"
             ).classes("text-sm text-slate-500")
             image_path = ui.input(
                 "画像のパス（PNG / JPEG）",

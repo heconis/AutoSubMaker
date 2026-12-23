@@ -76,7 +76,10 @@ def test_burnin_service_builds_output_and_filter_input(tmp_path: Path, use_banne
         assert command[4:10] == ["-f", "image2", "-pattern_type", "none", "-i", str(banner_path)]
         assert command[command.index("-map") + 1] == "[video]"
         filter_arg = command[command.index("-filter_complex") + 1]
-        assert filter_arg.startswith("[0:v:0][1:v:0]overlay=x=0:y=0:eof_action=repeat,")
+        assert filter_arg.startswith(
+            "[1:v:0][0:v:0]scale2ref=w=iw:h=-1[banner][base];"
+            "[base][banner]overlay=x=0:y=0:eof_action=repeat,"
+        )
     else:
         filter_arg = command[command.index("-vf") + 1]
     assert "ass='" in filter_arg
