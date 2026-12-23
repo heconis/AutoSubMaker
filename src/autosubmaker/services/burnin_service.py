@@ -37,6 +37,7 @@ class BurnInService:
         if not source_ass_path.exists():
             raise RuntimeError(f"焼きこみ用 ASS が見つかりません: {source_ass_path}")
 
+        banner_path = self.resolve_banner_image(settings)
         output_path = self._build_output_path(job, settings)
         filter_ass_path = self._prepare_filter_ass_path(source_ass_path, job.id)
         filter_arg = f"ass='{self._escape_filter_path(filter_ass_path)}'"
@@ -46,12 +47,19 @@ class BurnInService:
             "-y",
             "-i",
             str(source_video_path),
-            "-map",
-            "0:v:0",
+        ]
+        if banner_path is None:
+            command.extend(["-vf", filter_arg, "-map", "0:v:0"])
+        else:
+            command.extend([
+                "-f", "image2", "-pattern_type", "none", "-i", str(banner_path),
+                "-filter_complex",
+                f"[0:v:0][1:v:0]overlay=x=0:y=0:eof_action=repeat,{filter_arg}[video]",
+                "-map", "[video]",
+            ])
+        command.extend([
             "-map",
             "0:a?",
-            "-vf",
-            filter_arg,
             "-c:v",
             "libx264",
             "-preset",
@@ -62,7 +70,7 @@ class BurnInService:
             "yuv420p",
             "-c:a",
             "copy",
-        ]
+        ])
         if output_path.suffix.lower() in {".mp4", ".m4v", ".mov"}:
             command.extend(["-movflags", "+faststart"])
         command.append(str(output_path))
@@ -75,6 +83,17 @@ class BurnInService:
 
         self.log_store.add(f"字幕焼きこみが完了しました: {output_path}")
         return output_path
+
+    def resolve_banner_image(self, settings: AppSettings) -> Path | None:
+        image = settings.style.stream_banner_image_path.strip()
+        if not image:
+            return None
+        path = Path(image).expanduser().absolute()
+        if path.suffix.lower() not in {".png", ".jpg", ".jpeg"}:
+            raise RuntimeError("配信告知画像には PNG または JPEG を指定してください。")
+        if not path.is_file():
+            raise RuntimeError(f"配信告知画像が見つかりません: {path}")
+        return path
 
     def _build_output_path(self, job: Job, settings: AppSettings) -> Path:
         source_path = Path(job.input_path)

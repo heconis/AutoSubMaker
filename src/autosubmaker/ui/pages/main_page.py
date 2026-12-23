@@ -275,6 +275,13 @@ class MainPage:
             self._notify("FFmpeg のパスが解決できません。", type="warning")
             return
 
+        if any(job.burn_in_video for job in queued_jobs):
+            try:
+                self.context.bootstrap.burnin_service.resolve_banner_image(self.context.bootstrap.settings)
+            except RuntimeError as exc:
+                self._notify(str(exc), type="warning")
+                return
+
         self._is_processing = True
         self.render_action_bar.refresh()
         success_count = 0

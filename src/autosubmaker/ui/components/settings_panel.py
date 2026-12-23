@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from nicegui import ui
+from nicegui import app, ui
 
 from autosubmaker.config.app_settings import AppSettings
 from autosubmaker.models.transcription_options import AVAILABLE_MODEL_SIZES
@@ -488,167 +488,38 @@ class SettingsPanel:
             )
 
     def _build_stream_banner_card(self) -> None:
+        def save_path(value: str | None) -> None:
+            path = (value or "").strip().strip('"').strip()
+            self._apply(
+                lambda: setattr(self.settings.style, "stream_banner_image_path", path),
+                "配信告知画像の設定を保存しました。",
+            )
+
+        async def pick_image() -> None:
+            window = app.native.main_window
+            if window is None:
+                ui.notify("画像のパスを直接入力してください。", type="warning")
+                return
+            paths = await window.create_file_dialog(
+                allow_multiple=False,
+                file_types=("画像 (*.png;*.jpg;*.jpeg)",),
+            )
+            if paths:
+                image_path.value = str(paths[0])
+                save_path(image_path.value)
+
         with ui.card().classes("w-full rounded-2xl shadow-sm"):
-            ui.label("配信告知デザイン").classes("text-lg font-semibold")
-            ui.label("固定文言: 毎日 / 21時〜 / Twitch / で配信中").classes("text-sm text-slate-500")
-            ui.label("フォント: LINE Seed JP_OTF ExtraBold").classes("text-sm text-slate-500")
-
-            enabled = ui.checkbox("画像風の固定バナーを表示する", value=self.settings.style.stream_banner_enabled)
-            enabled.on(
-                "update:model-value",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_enabled",
-                        bool(enabled.value),
-                    ),
-                    "配信告知バナー設定を保存しました。",
-                ),
-            )
-
-            scale_percent = ui.number(
-                "全体スケール（%）",
-                value=round(float(self.settings.style.stream_banner_scale) * 100),
-                min=30,
-                max=250,
-                step=5,
-            ).classes("w-full")
-            scale_percent.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_scale",
-                        max(0.3, float(scale_percent.value or 100) / 100.0),
-                    ),
-                    "配信告知バナーのスケールを保存しました。",
-                ),
-            )
-
-            offset_x = ui.number(
-                "横オフセット",
-                value=self.settings.style.stream_banner_offset_x,
-                min=-1000,
-                max=1000,
-                step=1,
-            ).classes("w-full")
-            offset_x.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_offset_x",
-                        int(offset_x.value or 0),
-                    ),
-                    "配信告知バナーの横位置を保存しました。",
-                ),
-            )
-
-            offset_y = ui.number(
-                "縦オフセット",
-                value=self.settings.style.stream_banner_offset_y,
-                min=-1000,
-                max=1000,
-                step=1,
-            ).classes("w-full")
-            offset_y.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_offset_y",
-                        int(offset_y.value or 0),
-                    ),
-                    "配信告知バナーの縦位置を保存しました。",
-                ),
-            )
-
-            daily_color = ui.input("「毎日」の色", value=self.settings.style.stream_banner_daily_color).classes("w-full")
-            daily_color.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_daily_color",
-                        daily_color.value or "#DF5B44",
-                    ),
-                    "「毎日」の色を保存しました。",
-                ),
-            )
-
-            time_color = ui.input("「21時〜」の色", value=self.settings.style.stream_banner_time_color).classes("w-full")
-            time_color.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_time_color",
-                        time_color.value or "#444444",
-                    ),
-                    "「21時〜」の色を保存しました。",
-                ),
-            )
-
-            twitch_color = ui.input("「Twitch」の色", value=self.settings.style.stream_banner_twitch_color).classes("w-full")
-            twitch_color.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_twitch_color",
-                        twitch_color.value or "#8E30FF",
-                    ),
-                    "「Twitch」の色を保存しました。",
-                ),
-            )
-
-            live_color = ui.input("「で配信中」の色", value=self.settings.style.stream_banner_live_color).classes("w-full")
-            live_color.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_live_color",
-                        live_color.value or "#444444",
-                    ),
-                    "「で配信中」の色を保存しました。",
-                ),
-            )
-
-            outline_color = ui.input(
-                "縁取り色",
-                value=self.settings.style.stream_banner_outline_color,
-            ).classes("w-full")
-            outline_color.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_outline_color",
-                        outline_color.value or "#FFFFFF",
-                    ),
-                    "配信告知バナーの縁取り色を保存しました。",
-                ),
-            )
-
-            outline_width = ui.number(
-                "縁取り太さ",
-                value=self.settings.style.stream_banner_outline_width,
-                min=0,
-                max=40,
-                step=1,
-            ).classes("w-full")
-            outline_width.on(
-                "change",
-                lambda _e: self._apply(
-                    lambda: setattr(
-                        self.settings.style,
-                        "stream_banner_outline_width",
-                        int(outline_width.value or 12),
-                    ),
-                    "配信告知バナーの縁取り太さを保存しました。",
-                ),
-            )
+            ui.label("配信告知画像").classes("text-lg font-semibold")
+            ui.label(
+                "焼きこみ動画の左上に原寸で表示します。空欄なら表示しません。"
+            ).classes("text-sm text-slate-500")
+            image_path = ui.input(
+                "画像のパス（PNG / JPEG）",
+                value=self.settings.style.stream_banner_image_path,
+            ).props("clearable").classes("w-full")
+            image_path.on("change", lambda _e: save_path(image_path.value))
+            image_path.on("clear", lambda _e: save_path(None))
+            ui.button("画像を選択", on_click=pick_image)
 
     def _apply(self, mutation: Callable[[], None], message: str) -> None:
         mutation()

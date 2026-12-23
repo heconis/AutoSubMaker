@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from autosubmaker.config.app_paths import AppPaths
 from autosubmaker.config.app_settings import AppSettings
 from autosubmaker.models.job import Job
@@ -26,7 +28,8 @@ def build_paths(root: Path) -> AppPaths:
     )
 
 
-def test_burnin_service_builds_output_and_filter_input(tmp_path: Path) -> None:
+@pytest.mark.parametrize("use_banner", [False, True])
+def test_burnin_service_builds_output_and_filter_input(tmp_path: Path, use_banner: bool) -> None:
     paths = build_paths(tmp_path)
     paths.ensure_directories()
     output_dir = tmp_path / "out"
@@ -49,6 +52,10 @@ def test_burnin_service_builds_output_and_filter_input(tmp_path: Path) -> None:
         command_runner=fake_runner,
     )
     settings = AppSettings()
+    banner_path = tmp_path / "告知画像 100%.PNG"
+    if use_banner:
+        banner_path.touch()
+        settings.style.stream_banner_image_path = str(banner_path)
     job = Job(
         input_path=str(input_path),
         output_dir=str(output_dir),
@@ -64,11 +71,27 @@ def test_burnin_service_builds_output_and_filter_input(tmp_path: Path) -> None:
     assert captured
     command = captured[0]
     assert command[:4] == ["ffmpeg.exe", "-y", "-i", str(input_path)]
-    assert "-vf" in command
-    filter_arg = command[command.index("-vf") + 1]
+    if use_banner:
+        assert command[4:10] == ["-f", "image2", "-pattern_type", "none", "-i", str(banner_path)]
+        assert command[command.index("-map") + 1] == "[video]"
+        filter_arg = command[command.index("-filter_complex") + 1]
+        assert filter_arg.startswith("[0:v:0][1:v:0]overlay=x=0:y=0:eof_action=repeat,")
+    else:
+        filter_arg = command[command.index("-vf") + 1]
     assert "ass='" in filter_arg
+    assert "0:a?" in command
     copied_ass = paths.temp_dir / job.id / "burnin_input.ass"
     assert copied_ass.exists()
+
+
+def test_existing_text_banner_settings_do_not_require_an_image(tmp_path: Path) -> None:
+    settings = AppSettings.from_dict({"style": {"stream_banner_enabled": True, "stream_banner_scale": 2}})
+    assert settings.style.stream_banner_image_path == ""
+    settings.style.stream_banner_image_path = str(tmp_path / "missing.png")
+    restored = AppSettings.from_dict(settings.to_dict())
+    service = BurnInService(build_paths(tmp_path), LogStore(tmp_path / "test.log"))
+    with pytest.raises(RuntimeError, match="配信告知画像が見つかりません"):
+        service.resolve_banner_image(restored)
 
 
 def test_burnin_service_uses_unique_name_when_target_exists(tmp_path: Path) -> None:

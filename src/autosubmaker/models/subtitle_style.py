@@ -20,16 +20,7 @@ class SubtitleStyle:
     top_text_outline_color: str = "#000000"
     top_text_outline_width: int = 6
     top_text_top_margin: int = 36
-    stream_banner_enabled: bool = False
-    stream_banner_scale: float = 1.0
-    stream_banner_offset_x: int = 0
-    stream_banner_offset_y: int = 0
-    stream_banner_daily_color: str = "#DF5B44"
-    stream_banner_time_color: str = "#444444"
-    stream_banner_twitch_color: str = "#8E30FF"
-    stream_banner_live_color: str = "#444444"
-    stream_banner_outline_color: str = "#FFFFFF"
-    stream_banner_outline_width: int = 12
+    stream_banner_image_path: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -54,14 +45,5 @@ class SubtitleStyle:
             top_text_outline_color=data.get("top_text_outline_color", "#000000"),
             top_text_outline_width=data.get("top_text_outline_width", 6),
             top_text_top_margin=data.get("top_text_top_margin", 36),
-            stream_banner_enabled=data.get("stream_banner_enabled", False),
-            stream_banner_scale=float(data.get("stream_banner_scale", 1.0) or 1.0),
-            stream_banner_offset_x=int(data.get("stream_banner_offset_x", 0) or 0),
-            stream_banner_offset_y=int(data.get("stream_banner_offset_y", 0) or 0),
-            stream_banner_daily_color=data.get("stream_banner_daily_color", "#DF5B44"),
-            stream_banner_time_color=data.get("stream_banner_time_color", "#444444"),
-            stream_banner_twitch_color=data.get("stream_banner_twitch_color", "#8E30FF"),
-            stream_banner_live_color=data.get("stream_banner_live_color", "#444444"),
-            stream_banner_outline_color=data.get("stream_banner_outline_color", "#FFFFFF"),
-            stream_banner_outline_width=int(data.get("stream_banner_outline_width", 12) or 12),
+            stream_banner_image_path=data.get("stream_banner_image_path") or "",
         )
